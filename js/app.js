@@ -120,9 +120,21 @@ function renderStrings() {
   if (!inst.strings) return;
   const sel = new Set(selStrings(inst).map((x) => x.n));
   const all = sel.size === inst.strings.length;
-  $('#strings').innerHTML = inst.strings.map((x) => `<button class="chip string" aria-pressed="${sel.has(x.n)}" data-s="${x.n}">
-      <b>${x.n}</b> · ${esc(openName(x.midi))}<small>pusta: ${esc(openName(x.midi))}${Math.floor(x.midi / 12) - 1}</small></button>`).join('')
-    + `<button class="link" data-sall>${all ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}</button>`;
+  // Gryf w miniaturze: struna 1 (najwyższa) na górze, jak w tabulaturze; grubość rośnie ku basom.
+  const k = inst.strings.length;
+  const maxW = inst.tuning === 'bass' ? 6 : 4.5;
+  const rows = inst.strings.map((x, i) => {
+    const w = (1.4 + (i * (maxW - 1.4)) / Math.max(1, k - 1)).toFixed(1);
+    const name = openName(x.midi);
+    return `<button class="str" aria-pressed="${sel.has(x.n)}" data-s="${x.n}" style="--w:${w}px"
+      aria-label="Struna ${x.n}, ${esc(name)}">
+      <span class="peg">${esc(name)}</span><span class="wire"></span>
+      <span class="sn">${x.n}<small>${esc(name)}${Math.floor(x.midi / 12) - 1}</small></span></button>`;
+  }).join('');
+  const dots = [3, 5, 7, 9].map((f) => `<i style="--f:${f}"></i>`).join('') + `<i style="--f:12;--y:${(Math.round(k / 3) / k) * 100}%"></i><i style="--f:12;--y:${(1 - Math.round(k / 3) / k) * 100}%"></i>`;
+  $('#strings').innerHTML = `<div class="board"><div class="frets" aria-hidden="true">${dots}</div>${rows}</div>
+    <div class="boardbar"><span>Wybrane: ${sel.size} z ${k}</span>
+    <button class="link" data-sall>${all ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}</button></div>`;
 }
 $('#strings').addEventListener('click', (e) => {
   const inst = instrumentById(S.instrument);
@@ -241,7 +253,7 @@ function pickTarget(pc, prevMidi) {
 }
 
 function updateScore() {
-  $('#score').textContent = R.limit ? `Trafione: ${R.hits}/${R.attempts}` : `Trafione: ${R.hits}`;
+  $('#score').textContent = `Trafione: ${R.hits}/${R.attempts}`;
 }
 
 function renderTime() {
@@ -396,6 +408,17 @@ async function startTraining() {
   nextTask();
 }
 
+// Pominięcie dźwięku (np. gdy mikrofon go nie łapie) liczy się jako próba bez trafienia.
+function skipTask() {
+  if (!R.task || R.locked || !R.voice) return;
+  stopAll(R.voice);
+  clearTimeout(R.playTimer);
+  setPlaying(false);
+  R.attempts++;
+  updateScore();
+  nextTask();
+}
+
 function stopTraining() {
   clearTimeout(R.playTimer);
   stopAll(R.voice);
@@ -411,11 +434,13 @@ function stopTraining() {
 
 $('#startBtn').addEventListener('click', startTraining);
 $('#backBtn').addEventListener('click', stopTraining);
+$('#skipBtn').addEventListener('click', skipTask);
 $('#playBtn').addEventListener('click', () => ($('#playBtn').classList.contains('playing') ? stopTarget() : playTarget()));
 document.addEventListener('keydown', (e) => {
   if ($('#train').hidden) return;
   if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); }
   if (e.code === 'Escape') stopTraining();
+  if (e.code === 'KeyN' || e.code === 'ArrowRight') skipTask();
 });
 
 renderSetup();

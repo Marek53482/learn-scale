@@ -39,7 +39,7 @@
 
       <div class="setting" id="stringsSetting">
         <h3>Struny</h3>
-        <div class="chips" id="strings" aria-label="Struny do ćwiczenia"></div>
+        <div id="strings" role="group" aria-label="Struny do ćwiczenia"></div>
         <p class="note">Dźwięki losowane są tylko z zaznaczonych strun, od pustej struny do oktawy wyżej (12. próg). Gdy nie zaznaczysz wszystkich, przy dźwięku pokażę, na której strunie go szukać.</p>
       </div>
 
@@ -110,10 +110,15 @@
     <p class="msg" id="msg" role="status"></p>
 
     <nav class="bottombar">
+      <div class="ctrls">
       <button id="playBtn" class="btn round" aria-label="Odtwórz dźwięk">
         <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
         <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
       </button>
+      <button id="skipBtn" class="btn round small" aria-label="Pomiń dźwięk" title="Pomiń (N)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5v13l9.5-6.5z"/><rect x="16" y="5.5" width="3" height="13" rx="1"/></svg>
+      </button>
+      </div>
       <div class="target">
         <small>Zagraj</small>
         <strong id="target">—</strong>
