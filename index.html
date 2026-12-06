@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gryfownik – trening dźwięków</title>
+  <meta name="description" content="Aplikacja gra dźwięk, a Ty znajdujesz go na instrumencie. Nasłuchuje przez mikrofon i podpowiada: wyżej, niżej, trafione.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff5533'/%3E%3Cpath d='M10 22V9l12-2v13' stroke='white' stroke-width='2.5' fill='none'/%3E%3Ccircle cx='8' cy='22' r='3' fill='white'/%3E%3Ccircle cx='20' cy='20' r='3' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ===== Ekran wyboru ===== -->
+  <main id="setup" class="screen">
+    <header class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M10 22V9l12-2v13"/><circle cx="8" cy="22" r="3"/><circle cx="20" cy="20" r="3"/></svg>
+      <div>
+        <h1>Gryfownik</h1>
+        <p>Aplikacja gra dźwięk, a Ty znajdujesz go na instrumencie. Słucham przez mikrofon i podpowiadam: wyżej, niżej, trafione.</p>
+      </div>
+    </header>
+
+    <section class="block" aria-labelledby="h-modes">
+      <h2 id="h-modes">Z czego losować</h2>
+      <p class="note">Losowanie bez powtórzeń: każda pozycja wypada raz, dopiero potem pula się resetuje. Z wylosowanej tonacji dostajesz jej 7 dźwięków w losowej kolejności.</p>
+      <div class="modes" id="modes" role="radiogroup" aria-labelledby="h-modes"></div>
+      <div class="custom" id="customKeys" hidden></div>
+    </section>
+
+    <section class="block" aria-labelledby="h-settings">
+      <h2 id="h-settings">Ustawienia</h2>
+
+      <div class="setting">
+        <h3>Instrument</h3>
+        <div class="chips" id="instruments" role="radiogroup" aria-label="Instrument"></div>
+      </div>
+
+      <div class="setting">
+        <h3>Nazwy dźwięków</h3>
+        <div class="seg" id="notation" role="radiogroup" aria-label="Notacja"></div>
+      </div>
+
+      <div class="setting">
+        <h3>Dźwięki z krzyżykiem czy z bemolem</h3>
+        <div class="seg" id="accidentals" role="radiogroup" aria-label="Pisownia znaków chromatycznych"></div>
+        <p class="note">Dotyczy trybu 12 dźwięków. W tonacjach pisownia wynika z tonacji, np. w F-dur zawsze jest <span id="exFdur">B</span>.</p>
+      </div>
+
+      <div class="setting">
+        <h3>Oktawa</h3>
+        <div class="seg" id="octave" role="radiogroup" aria-label="Wymagana oktawa"></div>
+      </div>
+    </section>
+
+    <div class="startbar">
+      <span id="summary" class="summary"></span>
+      <button id="startBtn" class="btn primary">Start</button>
+    </div>
+
+    <footer class="credits">
+      Dźwięki instrumentów: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a>
+      autorstwa Nicholausa P. Brosowsky’ego, sample na licencji
+      <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.
+      Silnik audio: <a href="https://tonejs.github.io/">Tone.js</a> (MIT).
+    </footer>
+  </main>
+
+  <!-- ===== Ekran treningu ===== -->
+  <main id="train" class="screen train" hidden>
+    <div class="status">
+      <span id="keyInfo" class="keyinfo"></span>
+      <span class="level" aria-hidden="true"><span id="levelBar"></span></span>
+      <span id="score" class="score"></span>
+    </div>
+
+    <div class="stage">
+      <div class="arrow down" id="arrowDown" aria-label="Zagraj niżej">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 22 H88 L50 86 Z"/></svg>
+        <span>niżej</span>
+      </div>
+      <div class="field" id="field" aria-live="polite">
+        <div class="heard" id="heard">—</div>
+        <div class="cents" id="cents">zagraj dźwięk</div>
+      </div>
+      <div class="arrow up" id="arrowUp" aria-label="Zagraj wyżej">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 78 H88 L50 14 Z"/></svg>
+        <span>wyżej</span>
+      </div>
+    </div>
+
+    <p class="msg" id="msg" role="status"></p>
+
+    <nav class="bottombar">
+      <button id="playBtn" class="btn round" aria-label="Odtwórz dźwięk">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+      <div class="target">
+        <small>Zagraj</small>
+        <strong id="target">—</strong>
+      </div>
+      <button id="backBtn" class="btn ghost">Powrót</button>
+    </nav>
+    <p class="credits mini">Sample: tonejs-instruments, N. P. Brosowsky (CC BY 3.0)</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
