@@ -21,6 +21,8 @@ Gdy wypadnie tonacja, aplikacja podaje jej 7 dźwięków w losowej kolejności, 
 - **Notacja:** polska (B, H) albo angielska (B♭, B).
 - **Pisownia znaków chromatycznych:** mieszana, same krzyżyki albo same bemole.
 - **Oktawa:** dokładna wysokość albo dowolna oktawa.
+- **Struny** (gitary, bas, skrzypce, wiolonczela): możesz ćwiczyć tylko na wybranych strunach, jednej lub kilku. Dźwięki są losowane od pustej struny do 12. progu. Przy niepełnym wyborze aplikacja podpowiada, na której strunie szukać.
+- **Limit czasu:** dowolna liczba sekund na znalezienie dźwięku. Po upływie czasu aplikacja przechodzi do następnego dźwięku, a wynik liczy się jako trafienia/próby (np. 1/2). Czas nie płynie w trakcie odtwarzania wzorca.
 
 Wysokości podawane są jako dźwięki brzmiące w notacji naukowej (C4 to środkowe C). Gitara i bas brzmią o oktawę niżej, niż się je zapisuje w nutach.
 

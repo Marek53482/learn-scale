@@ -128,6 +128,26 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 600; }
 .field.near { border-color: var(--ok); }
 .field.ok { background: var(--ok); border-color: var(--ok); color: #fff; transform: scale(1.03); }
 .field.ok .cents { color: #fff; }
+.field { position: relative; overflow: hidden; }
+.field.miss { background: #dc2626; border-color: #dc2626; color: #fff; }
+.field.miss .cents { color: #fff; }
+.timebar { position: absolute; left: 0; bottom: 0; height: 7px; width: 100%; background: var(--mute); opacity: .55; transition: width .1s linear; }
+.timebar.low { background: var(--accent); opacity: 1; }
+.timeleft { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timeleft.low { color: var(--accent); }
+.target .hint { display: block; font-size: 13px; opacity: .9; margin-top: 4px; font-weight: 500; }
+
+.timerset { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; font-weight: 500; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.knob { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+.knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.switch input:checked + .knob { background: var(--accent); }
+.switch input:checked + .knob::after { transform: translateX(18px); }
+.switch input:focus-visible + .knob { outline: 3px solid var(--accent); outline-offset: 2px; }
+.secs { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+.secs input { width: 90px; min-height: 44px; font: inherit; font-size: 18px; font-weight: 600; text-align: center; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
+.timerset.off .secs { opacity: .5; }
 
 .arrow { justify-self: center; display: grid; justify-items: center; gap: 6px; color: var(--mute); }
 .arrow svg { width: clamp(60px, 15vw, 128px); height: auto; }

@@ -37,6 +37,12 @@
         <div class="chips" id="instruments" role="radiogroup" aria-label="Instrument"></div>
       </div>
 
+      <div class="setting" id="stringsSetting">
+        <h3>Struny</h3>
+        <div class="chips" id="strings" aria-label="Struny do ćwiczenia"></div>
+        <p class="note">Dźwięki losowane są tylko z zaznaczonych strun, od pustej struny do oktawy wyżej (12. próg). Gdy nie zaznaczysz wszystkich, przy dźwięku pokażę, na której strunie go szukać.</p>
+      </div>
+
       <div class="setting">
         <h3>Nazwy dźwięków</h3>
         <div class="seg" id="notation" role="radiogroup" aria-label="Notacja"></div>
@@ -51,6 +57,15 @@
       <div class="setting">
         <h3>Oktawa</h3>
         <div class="seg" id="octave" role="radiogroup" aria-label="Wymagana oktawa"></div>
+      </div>
+
+      <div class="setting">
+        <h3>Limit czasu na dźwięk</h3>
+        <div class="timerset">
+          <label class="switch"><input type="checkbox" id="timerOn"><span class="knob" aria-hidden="true"></span> Włącz limit</label>
+          <label class="secs"><input type="number" id="timerSec" min="1" max="999" step="1" inputmode="numeric" aria-label="Liczba sekund"> s</label>
+        </div>
+        <p class="note">Jeśli nie znajdziesz dźwięku w tym czasie, przechodzę do następnego, a wynik liczy się jako trafienia/próby, np. 1/2. Czas stoi, kiedy gra dźwięk wzorcowy.</p>
       </div>
     </section>
 
@@ -72,6 +87,7 @@
     <div class="status">
       <span id="keyInfo" class="keyinfo"></span>
       <span class="level" aria-hidden="true"><span id="levelBar"></span></span>
+      <span id="timeLeft" class="timeleft" hidden></span>
       <span id="score" class="score"></span>
     </div>
 
@@ -83,6 +99,7 @@
       <div class="field" id="field" aria-live="polite">
         <div class="heard" id="heard">—</div>
         <div class="cents" id="cents">zagraj dźwięk</div>
+        <div class="timebar" id="timebar" hidden></div>
       </div>
       <div class="arrow up" id="arrowUp" aria-label="Zagraj wyżej">
         <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 78 H88 L50 14 Z"/></svg>
@@ -100,6 +117,7 @@
       <div class="target">
         <small>Zagraj</small>
         <strong id="target">—</strong>
+        <small id="stringHint" class="hint" hidden></small>
       </div>
       <button id="backBtn" class="btn ghost">Powrót</button>
     </nav>

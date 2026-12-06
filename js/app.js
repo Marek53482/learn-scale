@@ -1,7 +1,7 @@
 import {
   MODES, KEYS, keyName, noteName, pcOf, octaveOf, spellPc, poolFor, Drill, pickMidi, midiToFreq, freqToMidi,
 } from './theory.js';
-import { INSTRUMENTS, instrumentById, loadInstrument, playMidi, stopAll } from './audio.js';
+import { INSTRUMENTS, FRETS, instrumentById, loadInstrument, playMidi, stopAll } from './audio.js';
 import { PitchListener } from './pitch.js';
 /* global Tone */
 
@@ -11,11 +11,27 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // ---------- ustawienia (zapamiętywane w przeglądarce) ----------
 const DEFAULTS = {
   mode: 'notes12', custom: [], instrument: 'guitar-acoustic', notation: 'pl', acc: 'mixed', octave: 'exact',
+  strings: {}, // strój → numery zaznaczonych strun (brak wpisu = wszystkie)
+  timerOn: false, timerSec: 10,
 };
 const STORE = 'learnscale.settings.v1';
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { /* brak dostępu */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignoruj */ } };
+
+// ---------- struny ----------
+const selStrings = (inst) => {
+  if (!inst.strings) return [];
+  const sel = S.strings[inst.tuning];
+  return Array.isArray(sel) ? inst.strings.filter((x) => sel.includes(x.n)) : inst.strings;
+};
+const restricted = (inst) => !!inst.strings && selStrings(inst).length < inst.strings.length;
+const openName = (midi) => noteName(spellPc(midi % 12, 'mixed'), S.notation);
+const effRange = (inst) => {
+  const ss = selStrings(inst);
+  if (!inst.strings || !ss.length) return inst.range;
+  return [Math.min(...ss.map((x) => x.midi)), Math.max(...ss.map((x) => x.midi)) + FRETS];
+};
 
 // ---------- ekran wyboru ----------
 function radio(el, items, value, onPick) {
@@ -98,27 +114,71 @@ function renderSettings() {
   ], S.octave, (v) => { S.octave = v; save(); renderSetup(); });
 }
 
+function renderStrings() {
+  const inst = instrumentById(S.instrument);
+  $('#stringsSetting').hidden = !inst.strings;
+  if (!inst.strings) return;
+  const sel = new Set(selStrings(inst).map((x) => x.n));
+  const all = sel.size === inst.strings.length;
+  $('#strings').innerHTML = inst.strings.map((x) => `<button class="chip string" aria-pressed="${sel.has(x.n)}" data-s="${x.n}">
+      <b>${x.n}</b> · ${esc(openName(x.midi))}<small>pusta: ${esc(openName(x.midi))}${Math.floor(x.midi / 12) - 1}</small></button>`).join('')
+    + `<button class="link" data-sall>${all ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}</button>`;
+}
+$('#strings').addEventListener('click', (e) => {
+  const inst = instrumentById(S.instrument);
+  const b = e.target.closest('[data-s]');
+  let sel = new Set(selStrings(inst).map((x) => x.n));
+  if (b) { const n = +b.dataset.s; sel.has(n) ? sel.delete(n) : sel.add(n); }
+  else if (e.target.closest('[data-sall]')) sel = sel.size === inst.strings.length ? new Set() : new Set(inst.strings.map((x) => x.n));
+  else return;
+  S.strings = { ...S.strings, [inst.tuning]: [...sel].sort() };
+  save();
+  renderStrings();
+  renderSummary();
+});
+
+function renderTimer() {
+  $('#timerOn').checked = !!S.timerOn;
+  $('#timerSec').value = S.timerSec;
+  $('.timerset').classList.toggle('off', !S.timerOn);
+}
+$('#timerOn').addEventListener('change', (e) => { S.timerOn = e.target.checked; save(); renderTimer(); renderSummary(); });
+$('#timerSec').addEventListener('focus', () => { if (!S.timerOn) { S.timerOn = true; save(); renderTimer(); renderSummary(); } });
+$('#timerSec').addEventListener('input', (e) => {
+  const v = Math.round(Number(e.target.value));
+  if (v >= 1 && v <= 999) { S.timerSec = v; save(); renderSummary(); }
+});
+$('#timerSec').addEventListener('change', () => renderTimer()); // poprawia wpisaną złą wartość
+
 function renderSummary() {
   const n = poolFor(S.mode, S.custom).length;
-  const ok = n > 0;
-  $('#startBtn').disabled = !ok;
+  const inst = instrumentById(S.instrument);
+  const ss = selStrings(inst);
+  let problem = '';
+  if (!n) problem = 'Zaznacz co najmniej jedną tonację';
+  else if (inst.strings && !ss.length) problem = 'Zaznacz co najmniej jedną strunę';
+  $('#startBtn').disabled = !!problem;
   const unit = S.mode === 'notes12' ? 'dźwięków' : (n === 1 ? 'tonacja' : n < 5 ? 'tonacje' : 'tonacji');
-  $('#summary').textContent = ok
-    ? `${n} ${unit} · ${instrumentById(S.instrument).name}`
-    : 'Zaznacz co najmniej jedną tonację';
+  const parts = [`${n} ${unit}`, inst.name];
+  if (restricted(inst)) parts.push(`${ss.length === 1 ? 'struna' : 'struny'} ${ss.map((x) => x.n).join(', ')}`);
+  if (S.timerOn) parts.push(`${S.timerSec} s na dźwięk`);
+  $('#summary').textContent = problem || parts.join(' · ');
 }
 
 function renderSetup() {
   renderModes();
   renderCustom();
   renderSettings();
+  renderStrings();
+  renderTimer();
   renderSummary();
 }
 
 // ---------- trening ----------
 const R = {
   drill: null, task: null, voice: null, listener: null, inst: null,
-  suppressUntil: 0, playTimer: null, hist: [], silentMs: 0, holdMs: 0, success: false, hits: 0, wakeLock: null,
+  suppressUntil: 0, playTimer: null, hist: [], silentMs: 0, holdMs: 0, locked: false, hits: 0, attempts: 0, wakeLock: null,
+  limit: 0, elapsed: 0, lastTick: 0, range: null, strings: [], showString: false,
 };
 const TOL = 40; // centów – tolerancja trafienia
 const HOLD = 240; // ms – jak długo trzeba utrzymać poprawny dźwięk
@@ -170,13 +230,41 @@ function stopTarget() {
   resetField();
 }
 
+// Wybór wysokości: na instrumentach strunowych losujemy konkretną pozycję (struna + próg)
+// spośród zaznaczonych strun, poza tym dowolną wysokość z zakresu instrumentu.
+function pickTarget(pc, prevMidi) {
+  if (!R.strings.length) return { midi: pickMidi(pc, R.range, prevMidi), string: null };
+  const opts = [];
+  for (const st of R.strings) for (let f = 0; f <= FRETS; f++) if ((st.midi + f) % 12 === pc) opts.push({ midi: st.midi + f, string: st });
+  const pool = opts.length > 1 ? opts.filter((o) => o.midi !== prevMidi) : opts;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function updateScore() {
+  $('#score').textContent = R.limit ? `Trafione: ${R.hits}/${R.attempts}` : `Trafione: ${R.hits}`;
+}
+
+function renderTime() {
+  if (!R.limit) return;
+  const left = Math.max(0, R.limit - R.elapsed);
+  const low = left <= Math.min(3000, R.limit * 0.3);
+  $('#timebar').style.width = `${(left / R.limit) * 100}%`;
+  $('#timebar').classList.toggle('low', low);
+  $('#timeLeft').textContent = `${Math.ceil(left / 1000)} s`;
+  $('#timeLeft').classList.toggle('low', low);
+}
+
 function nextTask() {
   const t = R.drill.next();
   const note = t.note || spellPc(t.pc, S.acc);
-  const midi = pickMidi(t.pc, R.inst.range, R.task && R.task.midi);
-  R.task = { ...t, note, midi };
+  const { midi, string } = pickTarget(t.pc, R.task && R.task.midi);
+  R.task = { ...t, note, midi, string };
+  R.elapsed = 0;
+  renderTime();
   const tgt = $('#target');
   tgt.innerHTML = fmtNote(note, midi);
+  $('#stringHint').hidden = !(R.showString && string);
+  if (R.showString && string) $('#stringHint').textContent = `struna ${string.n} · ${openName(string.midi)}`;
   tgt.parentElement.classList.remove('pop'); void tgt.offsetWidth; tgt.parentElement.classList.add('pop');
   $('#keyInfo').textContent = t.key
     ? `${keyName(t.key, S.notation)} · dźwięk ${t.step}/${t.steps}`
@@ -185,19 +273,42 @@ function nextTask() {
   playTarget();
 }
 
-function onSuccess() {
-  R.success = true;
-  R.hits++;
-  $('#score').textContent = `Trafione: ${R.hits}`;
-  field.className = 'field ok';
-  $('#cents').textContent = 'dobrze!';
+function finishTask(hit) {
+  R.locked = true;
+  R.attempts++;
+  if (hit) R.hits++;
+  updateScore();
   setArrows(null);
-  setTimeout(() => { R.success = false; if (!$('#train').hidden) nextTask(); }, 900);
+  if (hit) {
+    field.className = 'field ok';
+    $('#cents').textContent = 'dobrze!';
+  } else {
+    field.className = 'field miss';
+    $('#heard').innerHTML = fmtNote(R.task.note, R.task.midi);
+    $('#cents').textContent = 'czas minął';
+  }
+  const task = R.task;
+  setTimeout(() => {
+    if ($('#train').hidden || R.task !== task) return;
+    R.locked = false;
+    nextTask();
+  }, hit ? 900 : 1400);
 }
+const onSuccess = () => finishTask(true);
 
 function onFrame({ freq, level }) {
   $('#levelBar').style.width = `${Math.min(100, level * 600)}%`;
-  if (R.success || performance.now() < R.suppressUntil || !R.task) return;
+  const now = performance.now();
+  const dt = Math.min(120, now - (R.lastTick || now));
+  R.lastTick = now;
+  if (R.locked || now < R.suppressUntil || !R.task) return;
+
+  // Timer liczy tylko czas nasłuchu (nie w trakcie odtwarzania wzorca).
+  if (R.limit) {
+    R.elapsed += dt;
+    renderTime();
+    if (R.elapsed >= R.limit) { finishTask(false); return; }
+  }
 
   if (!freq) {
     R.silentMs += FRAME;
@@ -243,8 +354,15 @@ async function startTraining() {
   window.scrollTo(0, 0);
   R.inst = instrumentById(S.instrument);
   R.drill = new Drill(pool);
-  R.task = null; R.hits = 0; R.success = false;
-  $('#score').textContent = 'Trafione: 0';
+  R.task = null; R.hits = 0; R.attempts = 0; R.locked = false; R.lastTick = 0;
+  R.strings = selStrings(R.inst);
+  R.range = effRange(R.inst);
+  R.showString = restricted(R.inst);
+  R.limit = S.timerOn ? S.timerSec * 1000 : 0;
+  $('#timeLeft').hidden = !R.limit;
+  $('#timebar').hidden = !R.limit;
+  $('#stringHint').hidden = true;
+  updateScore();
   $('#target').textContent = '…';
   $('#keyInfo').textContent = R.inst.name;
   resetField('…', 'przygotowuję');
@@ -253,7 +371,7 @@ async function startTraining() {
   try { await Tone.start(); } catch (e) { /* kontekst wznowi się przy odtwarzaniu */ }
 
   msg('Proszę o dostęp do mikrofonu…');
-  const [lo, hi] = R.inst.range;
+  const [lo, hi] = R.range;
   const span = S.octave === 'any' ? [midiToFreq(lo - 12), midiToFreq(hi + 12)] : [midiToFreq(lo - 6), midiToFreq(hi + 7)];
   R.listener = new PitchListener(Tone.getContext().rawContext, {
     minFreq: Math.max(30, span[0]), maxFreq: Math.min(4200, span[1]), onFrame,
