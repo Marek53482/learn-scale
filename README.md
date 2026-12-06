@@ -1,4 +1,4 @@
-# Gryfownik
+# Learn Scale
 
 Aplikacja webowa do nauki dźwięków na gryfie gitary i na innych instrumentach. Strona gra dźwięk, Ty grasz go na instrumencie, a aplikacja nasłuchuje przez mikrofon. Podpowiada strzałką, czy zagrać wyżej, czy niżej, a kolor strzałki pokazuje odległość: czerwony to daleko, żółty średnio, zielony blisko. Gdy trafisz, pole podświetla się na zielono i aplikacja przechodzi do następnego dźwięku.
 

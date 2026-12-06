@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const DEFAULTS = {
   mode: 'notes12', custom: [], instrument: 'guitar-acoustic', notation: 'pl', acc: 'mixed', octave: 'exact',
 };
-const STORE = 'gryfownik.settings.v1';
+const STORE = 'learnscale.settings.v1';
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { /* brak dostępu */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignoruj */ } };
